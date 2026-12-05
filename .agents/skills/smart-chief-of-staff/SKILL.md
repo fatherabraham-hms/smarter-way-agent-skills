@@ -48,7 +48,7 @@ Keep intake, grilling, spec, and ticket decisions in this session so the docs st
 
 ## Preflight
 
-Before the first write, acquire and enter an isolated worktree. Use the repo's `prep-worktree` procedure when its command is available. Otherwise create a worktree from the default branch with `git worktree add` under the harness temp root. Reuse the current worktree only when it is already leased to this task. Never write in a protected checkout or a path with a `prod` component.
+Before the first write, acquire and enter an isolated worktree. Primary path: use the repo's `prep-worktree` procedure and its lease and guard commands. Fall back to `git worktree add` from the default branch under the harness temp root only when `prep-worktree` is unavailable, because manual worktree management is more error-prone. Reuse the current worktree only when it is already leased to this task. Never write in a protected checkout or a path with a `prod` component.
 
 Done when `pwd` and `git rev-parse --show-toplevel` identify the isolated worktree used for the rest of the run.
 
