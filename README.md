@@ -31,6 +31,7 @@ symlinks. Real files and directories are never deleted automatically.
 | `postgres-best-practices` | `/postgres-best-practices` | Postgres best practices for schema, queries, indexes, connections, RLS, and diagnostics; load before writing or changing anything in a Postgres database |
 | `python-code-review` | `/python-code-review` | Python review focused on architecture, scalability, performance, known bad patterns, and code hygiene |
 | `prep-worktree` | `/prep-worktree` | Create a repo-scoped worktree with an owner lease, non-blocking acquisition, and budgeted reaping |
+| `smart-chief-of-staff` | `/smart-chief-of-staff` | Autonomously grill a raw ticket, write and audit the spec, create tickets, implement, and open a PR |
 | `smart-commit-to-pr` | `/smart-commit-to-pr` | Commit, push, and open or update a PR; cut a fresh feature branch from main/master when the current one is already merged |
 | `smart-implement` | `/smart-implement` | Implement from a spec or tickets (TDD, typecheck, tests), then `/compr-code-review`, then commit |
 | `smart-push-to-prod` | `/smart-push-to-prod` | Commit, push, open PR, squash-merge to main/master, refresh local default branch and any prod checkout mapped by `SMART_PUSH_PROD_PATH` |
