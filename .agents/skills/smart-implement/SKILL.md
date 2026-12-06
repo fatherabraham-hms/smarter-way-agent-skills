@@ -10,6 +10,8 @@ Read [work classification and model routing](../smart-chief-of-staff/references/
 
 If `PREP_WORKTREE_ID` is set, run `prep-worktree guard` before the first edit. If the work needs isolation, run `eval "$(prep-worktree acquire)"` first. Release the lease when the work is committed or otherwise saved.
 
+Check `git branch --show-current` before the first edit. If it names the default branch (`main` or `master`) or another protected branch, create a free task branch in this checkout. Keep current commits and dirty files when you switch. Never commit on a protected branch. Commit on the task branch.
+
 Use /tdd where possible, at pre-agreed seams.
 
 Run deterministic checks before model review. For code changes, use the `--scan-only` command in the shared work policy. Scan `case.json` and every changed production text file from the actual diff. Also run typechecking and focused tests regularly. Run the full suite once at the end.
@@ -20,4 +22,4 @@ Then run `/compr-code-review` on applicable lanes. Use a frontier model for secu
 
 Pass workers only settled decisions, accepted test seams, relevant paths, evidence pointers, open gates, and the next action. Keep each report within 250 words with paths, findings, evidence, and next action.
 
-Commit on the current branch.
+Commit on the current task branch.
