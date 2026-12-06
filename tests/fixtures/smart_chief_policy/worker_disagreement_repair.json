@@ -1,0 +1,37 @@
+{
+  "input": {
+    "ticket": {
+      "work_kind": "feature",
+      "change_surfaces": ["runtime_flow", "module"],
+      "risk_flags": [],
+      "classification_resolved": true,
+      "worker_disagreement": true
+    },
+    "plan": {
+      "present": true,
+      "applicable_axes": ["feasibility", "security", "testability"],
+      "paths": [],
+      "glossary_terms": [],
+      "flow_path": null,
+      "review_hints": []
+    },
+    "stage": "repair",
+    "review_lane": null,
+    "repair": {
+      "affected_axes": ["testability"],
+      "severity": "low",
+      "change_surfaces": []
+    }
+  },
+  "human_decisions": {},
+  "expected": {
+    "work_kind": "feature",
+    "work_class": "larger",
+    "human_gates": [],
+    "route_tier": "frontier",
+    "routing_reason": "resolve the remaining worker disagreement",
+    "audit_depth": "full_six_axis",
+    "repair_depth": "affected_axes",
+    "repair_axes": ["testability"]
+  }
+}

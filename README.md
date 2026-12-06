@@ -23,19 +23,19 @@ symlinks. Real files and directories are never deleted automatically.
 
 | Skill | Slash command | Description |
 |-------|---------------|-------------|
-| `audit-plan` | `/audit-plan` | Six independent subagent passes (feasibility, performance and scalability, security, logical continuity, testability, feature flags), then one rollup report |
+| `audit-plan` | `/audit-plan` | Deterministic plan lint, then compact applicable-axis review or a full six-axis audit with selective repair checks |
 | `cleanup-branch-noise` | `/cleanup-branch-noise` | Discard branch noise, park unclear work on a CLEANUP branch, land on fresh main/master |
-| `compr-code-review` | `/compr-code-review` | Structured PR/branch review; when an arch-blueprint is associated, also require goals met and gates passed |
+| `compr-code-review` | `/compr-code-review` | Structured PR/branch review with worker defaults and frontier security or architecture lanes |
 | `install-ffmpeg` | `/install-ffmpeg` | Install `ffmpeg`/`ffprobe` on macOS, Linux, or Windows when missing |
 | `media-disk-space-archiver` | `/media-disk-space-archiver` | Find large local media missing from an external archive, verify, optionally compress for a target screen size, then move approved files |
 | `postgres-best-practices` | `/postgres-best-practices` | Postgres best practices for schema, queries, indexes, connections, RLS, and diagnostics; load before writing or changing anything in a Postgres database |
 | `python-code-review` | `/python-code-review` | Python review focused on architecture, scalability, performance, known bad patterns, and code hygiene |
 | `prep-worktree` | `/prep-worktree` | Create a repo-scoped worktree with an owner lease, non-blocking acquisition, and budgeted reaping |
-| `smart-chief-of-staff` | `/smart-chief-of-staff` | Autonomously grill a raw ticket, write and audit the spec, create tickets, implement, and open a PR |
+| `smart-chief-of-staff` | `/smart-chief-of-staff` | Classify work before planning, use a compact path for safe minor work, and keep the full gated path for larger or risky work |
 | `smart-commit-to-pr` | `/smart-commit-to-pr` | Commit, push, and open or update a PR; cut a fresh feature branch from main/master when the current one is already merged |
-| `smart-implement` | `/smart-implement` | Implement from a spec or tickets (TDD, typecheck, tests), then `/compr-code-review`, then commit |
+| `smart-implement` | `/smart-implement` | Implement from a spec or tickets with policy-routed workers, focused checks, final tests, review, and commit |
 | `smart-push-to-prod` | `/smart-push-to-prod` | Commit, push, open PR, squash-merge to main/master, refresh local default branch and any prod checkout mapped by `SMART_PUSH_PROD_PATH` |
-| `test-audit` | `/test-audit` | Authoring gate for new tests, plus an audit of low-value or implementation-coupled tests and the test-only seams they require |
+| `test-audit` | `/test-audit` | Gate new tests and audit test value with bounded worker discovery and frontier risk escalation |
 | `testimonial-video-from-interview` | `/testimonial-video-from-interview` | Turn an interview recording and transcript into a vertical multi-part testimonial, then a stitched cut with music |
 | `watch-promotion-gate` | `/watch-promotion-gate` | Token-free cron watcher for file-backed promotion evidence; reports gate transitions without calling models or market APIs |
 

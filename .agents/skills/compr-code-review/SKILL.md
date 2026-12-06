@@ -11,6 +11,8 @@ disable-model-invocation: true
 
 # Comprehensive Code Review
 
+Read [work classification and model routing](../smart-chief-of-staff/references/work-policy.md) before dispatching review lanes. Use its evaluator for model tiers and plan linting.
+
 Infer language, framework, and conventions from the diff and surrounding code.
 
 ```text
@@ -38,6 +40,18 @@ git status -sb
 git diff --stat
 git log --oneline -5
 ```
+
+Use the caller's policy decision. If there is none, build redacted metadata
+from the issue summary, changed paths, and review scope, then run
+`work_policy.py` before dispatch. Set `plan.present` to `false` when the review
+has no plan. Never treat a rejected human gate as approved.
+
+When there is no plan, run `plan_lint.py --scan-only --repo-root . --file case.json`. Add one `--file path` for each changed artifact you need to scan.
+
+Compare the policy facts with the changed-file manifest and actual diff. If the
+diff contains an unclassified flow, module, contract, permission, datastore,
+service, or deployment change, reclassify the work and update its audit route
+before dispatch.
 
 If the diff is empty, say so and stop.
 
@@ -166,6 +180,17 @@ Read surrounding code when hunks alone are insufficient to judge intent.
 Use a **lane** for an independent question. Select only lanes the diff makes
 live, then launch every selected lane in one parallel dispatch.
 
+Run deterministic checks before model review. Run
+`python3 "$SMART_CHIEF_SKILL_DIR/scripts/plan_lint.py" --scan-only --repo-root . --file case.json`.
+Repeat `--file path` for each changed production text path in the actual diff.
+Use worker models for isolated lanes. Use a frontier model
+for Security and architecture review, and for final
+synthesis when the diff changes a system boundary. Record the work kind, work
+class, audit depth, actual model identifier, and routing reason for every lane.
+Use frontier review to adjudicate high-severity findings and unresolved worker
+disagreement. Record each human choice as approved or rejected. Never treat a
+rejection as approval.
+
 ### Build the dispatch card
 
 Before dispatching, make one compact card containing:
@@ -176,6 +201,7 @@ Before dispatching, make one compact card containing:
 - the exact skill paths for active Postgres, Python, and Test audit lanes, plus only the applicable reference paths;
 - blueprint and plan paths when present;
 - each lane's assigned paths and question.
+- work kind and class, audit depth, model tier, actual model identifier, and routing reason for each lane.
 
 Do not paste the full diff, whole standards files, or whole blueprint into
 every prompt. Sub-agents share the checkout: instruct them to run the supplied
@@ -190,11 +216,17 @@ when it is unavailable in the checkout.
 | Behavior | Correctness and tests | Always |
 | Standards | Maintainability, style, conventions, and §2 smells | Always |
 | Security | Security | The diff crosses a trust boundary: auth/authz, secrets, user-controlled input, filesystem/network/process access, serialization, permissions, or dependency/configuration security |
+| Architecture | System boundaries and major architecture choices | The diff changes a datastore, migration, service, deployment topology, or a public contract with wide blast radius; use a frontier model, and keep the human gate open until explicit approval |
 | Performance | Performance | The diff changes a hot path, query, loop over unbounded data, cache, rendering path, queue, or data-access pattern |
 | Blueprint | Blueprint goals, gates, and spec scope | An associated blueprint or plan exists |
 | Postgres best practices | PostgreSQL correctness, safety, and performance rules | The diff changes Postgres/Supabase schema, migrations, SQL, queries, indexes, RLS, database functions/jobs, connection handling, or transaction/locking behavior |
 | Python code review | Python architecture, scalability, performance, bad patterns, types, and hygiene | The diff changes Python files or Python configuration |
 | Test audit | Test value, independent contracts, junk patterns, and test-only seams | The diff adds, changes, or removes tests/test support, or changes production seams or behavior whose proof depends on in-scope tests |
+
+For documentation-only changes, keep Behavior and Standards. Skip code-only
+lanes unless changed paths make one relevant. Review links and examples as
+behavior. Use the evaluator's review lanes as a dispatch check, then apply the
+evidence-based conditions in this table.
 
 Record inactive lanes as `not applicable` in the axis summary; do not spend an
 agent on them. If no associated blueprint exists, record Blueprint as `no
@@ -219,8 +251,8 @@ Every sub-agent receives the dispatch card and this contract:
 > and tests when needed to prove a finding. Return findings only: `P0|P1|P2`,
 > `file:line`, one-sentence impact, and one-sentence fix or missing test.
 > Cite the relevant code, standard, or spec line. Do not repeat the diff, give
-> praise, or report speculative concerns. Return `none found` when clean.
-> Stay under 250 words per batch.
+> praise, or report speculative concerns. Return `none found` when clean. Stay
+> under 250 words and include paths, evidence, and next action.
 
 When a lane names a skill, the sub-agent must open that exact `SKILL.md` before
 review. Do not rely on automatic skill discovery. The parent must include the
@@ -268,6 +300,10 @@ summary. Do not pick a winning axis. End with one line per axis:
 finding count and worst issue (if any), including lanes that were not
 applicable.
 
+The final reducer reports evidence, verification, the model tier and model
+identifiers used, routing reasons, and remaining human gates. Keep the chief's
+final reducer within 500 words.
+
 ## Severity
 
 | Level | Meaning |
@@ -314,6 +350,7 @@ catalog lookup was skipped for that reason)]
 | Behavior | n | P_ file:line — one clause, or "—" |
 | Standards | n | ... |
 | Security | n / not applicable | ... |
+| Architecture | n / not applicable | ... |
 | Performance | n / not applicable | ... |
 | Blueprint | n / no associated blueprint | ... |
 | Postgres best practices | n / not applicable | ... |

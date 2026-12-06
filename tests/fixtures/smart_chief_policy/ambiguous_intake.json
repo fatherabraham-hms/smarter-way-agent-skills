@@ -1,0 +1,35 @@
+{
+  "input": {
+    "ticket": {
+      "work_kind": "other",
+      "change_surfaces": [],
+      "risk_flags": [],
+      "classification_resolved": false,
+      "worker_disagreement": false
+    },
+    "plan": {
+      "present": false,
+      "applicable_axes": ["feasibility", "security", "testability"],
+      "paths": [],
+      "glossary_terms": [],
+      "flow_path": null,
+      "review_hints": []
+    },
+    "stage": "intake",
+    "review_lane": null,
+    "repair": null
+  },
+  "human_decisions": {},
+  "expected": {
+    "work_kind": "other",
+    "work_class": "larger",
+    "classification_reasons": [
+      "Classification is unresolved, so policy fails closed as larger work."
+    ],
+    "human_gates": [],
+    "route_tier": "frontier",
+    "routing_reason": "resolve ambiguous intake",
+    "audit_depth": "full_six_axis",
+    "required_checks": ["redacted_metadata_validation", "sensitive_content_scan"]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "input": {
+    "ticket": {
+      "work_kind": "documentation",
+      "change_surfaces": ["documentation"],
+      "risk_flags": [],
+      "classification_resolved": true,
+      "worker_disagreement": false
+    },
+    "plan": {
+      "present": true,
+      "applicable_axes": ["feasibility", "security", "testability"],
+      "paths": [],
+      "glossary_terms": [],
+      "flow_path": null,
+      "review_hints": []
+    },
+    "stage": "repair",
+    "review_lane": null,
+    "repair": {
+      "affected_axes": ["security"],
+      "severity": "medium",
+      "change_surfaces": ["security_boundary"]
+    }
+  },
+  "human_decisions": {"security_sensitive": "approved"},
+  "expected": {
+    "work_kind": "documentation",
+    "work_class": "minor",
+    "human_gates": ["security_sensitive"],
+    "open_gates": [],
+    "approved_gates": ["security_sensitive"],
+    "route_tier": "frontier",
+    "routing_reason": "adjudicate the high-risk repair",
+    "routing_reason": "adjudicate the high-risk repair",
+    "audit_depth": "compact",
+    "repair_depth": "full_six_axis",
+    "repair_axes": ["feasibility", "performance", "security", "logical_continuity", "testability", "feature_flags"]
+  }
+}
