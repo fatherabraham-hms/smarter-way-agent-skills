@@ -1,0 +1,33 @@
+{
+  "input": {
+    "ticket": {
+      "work_kind": "bugfix",
+      "change_surfaces": ["internal_logic"],
+      "risk_flags": ["security_sensitive"],
+      "classification_resolved": true,
+      "worker_disagreement": false
+    },
+    "plan": {
+      "present": true,
+      "applicable_axes": ["feasibility", "security", "testability"],
+      "paths": [],
+      "glossary_terms": [],
+      "flow_path": null,
+      "review_hints": []
+    },
+    "stage": "implementation",
+    "review_lane": null,
+    "repair": null
+  },
+  "human_decisions": {},
+  "expected": {
+    "work_kind": "bugfix",
+    "work_class": "minor",
+    "human_gates": ["security_sensitive"],
+    "open_gates": ["security_sensitive"],
+    "route_tier": "none",
+    "routing_reason": "wait for the required human decision",
+    "audit_depth": "full_six_axis",
+    "review_lanes": ["behavior", "standards", "security"]
+  }
+}

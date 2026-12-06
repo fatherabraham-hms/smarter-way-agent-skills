@@ -1,0 +1,35 @@
+{
+  "input": {
+    "ticket": {
+      "work_kind": "feature",
+      "change_surfaces": ["runtime_flow", "module", "tests"],
+      "risk_flags": [],
+      "classification_resolved": true,
+      "worker_disagreement": false
+    },
+    "plan": {
+      "present": true,
+      "applicable_axes": ["feasibility", "security", "testability"],
+      "paths": [],
+      "glossary_terms": [],
+      "flow_path": null,
+      "review_hints": []
+    },
+    "stage": "audit",
+    "review_lane": null,
+    "repair": null
+  },
+  "human_decisions": {},
+  "expected": {
+    "work_kind": "feature",
+    "work_class": "larger",
+    "classification_reasons": ["Changes module.", "Changes runtime flow."],
+    "human_gates": [],
+    "route_tier": "frontier",
+    "routing_reason": "full six-axis audit",
+    "audit_depth": "full_six_axis",
+    "audit_axes": ["feasibility", "performance", "security", "logical_continuity", "testability", "feature_flags"],
+    "required_checks": ["plan_lint", "sensitive_content_scan"],
+    "review_lanes": ["behavior", "standards", "test_audit"]
+  }
+}

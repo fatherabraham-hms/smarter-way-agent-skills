@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Test Audit
 
+Read [work classification and model routing](../smart-chief-of-staff/references/work-policy.md). Use its worker default for bounded test discovery and review. Run deterministic checks before model review.
+
 Three modes, one value bar. Authoring mode gates every new or changed test at
 write time. Audit mode sweeps tests that re-assert source, duplicate stronger
 proof, couple behavior to implementation, or keep test-only production seams
@@ -86,6 +88,15 @@ Keep discovery read-only. Report evidence before editing. For a broad scope,
 run parallel discovery lanes when subagents are available. Split lanes along
 the checkout's real boundaries (core, packages, plugins, UI, apps, scripts,
 tooling) plus one cross-cutting pattern sweep.
+
+Give each worker only settled decisions, relevant test and source paths,
+evidence pointers, open gates, and the next action. Record the model tier,
+identifier, and routing reason in the brief and report.
+
+Route security or architecture review, high-severity adjudication, and
+unresolved worker disagreement to a frontier model. Keep security and
+major-architecture choices human-gated. Keep each discovery report within 250
+words. Include paths, findings, evidence, and next action.
 
 Outside campaign mode, prefer a few high-confidence candidates over a large
 speculative inventory. Hunt for the [junk patterns](#junk-patterns).

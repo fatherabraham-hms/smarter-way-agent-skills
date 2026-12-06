@@ -1,0 +1,33 @@
+{
+  "input": {
+    "ticket": {
+      "work_kind": "documentation",
+      "change_surfaces": ["documentation"],
+      "risk_flags": [],
+      "classification_resolved": true,
+      "worker_disagreement": false
+    },
+    "plan": {
+      "present": true,
+      "applicable_axes": ["feasibility", "security", "testability"],
+      "paths": [],
+      "glossary_terms": [],
+      "flow_path": null,
+      "review_hints": []
+    },
+    "stage": "review",
+    "review_lane": "standards",
+    "repair": null
+  },
+  "human_decisions": {},
+  "expected": {
+    "work_kind": "documentation",
+    "work_class": "minor",
+    "human_gates": [],
+    "route_tier": "worker",
+    "routing_reason": "isolated review lane",
+    "audit_depth": "compact",
+    "required_checks": ["plan_lint", "sensitive_content_scan", "markdown_link_check", "git_diff_check"],
+    "review_lanes": ["behavior", "standards"]
+  }
+}
