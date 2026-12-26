@@ -1,11 +1,11 @@
 ---
 name: compr-code-review
 description: >-
-  Comprehensive code review across correctness, security, maintainability,
-  tests, style, and associated arch-blueprint goals and gates. Use when the
-  user asks for compr-code-review, comprehensive code review, full review, PR
-  review, or review before merge. Review using parallel sub-agents and report
-  axes side by side.
+  Comprehensive code and documentation review across correctness, security,
+  maintainability, tests, Markdown, style, and associated arch-blueprint goals
+  and gates. Use when the user asks for compr-code-review, comprehensive code
+  review, full review, PR review, or review before merge. Review using parallel
+  sub-agents and report axes side by side.
 disable-model-invocation: true
 ---
 
@@ -22,7 +22,7 @@ Infer language, framework, and conventions from the diff and surrounding code.
 - [ ] 4. If associated: check all goals met and all gates pass
 - [ ] 5. Classify active review lanes; fan them out in parallel
 - [ ] 6. Aggregate per-axis findings
-- [ ] 7. Write structured report — stop; do not fix unless asked
+- [ ] 7. Write structured report and tighten its prose — stop; do not fix unless asked
 ```
 
 ## 1. Diff scope
@@ -174,6 +174,7 @@ Read surrounding code when hunks alone are insufficient to judge intent.
 9. **Postgres best practices** — applicable rules for changed Postgres/Supabase schema, queries, migrations, indexes, RLS, connections, and transactions
 10. **Python code review** — architecture, scalability, performance, Python bad patterns, type safety, and hygiene for changed Python code
 11. **Test value** — independent contracts, junk patterns, and test-only production seams when the Test audit lane applies
+12. **Markdown** — duplicated artifact content, missing decision context, and unclear instructions when the Markdown review lane applies
 
 ## 5. Parallel review lanes
 
@@ -198,7 +199,7 @@ Before dispatching, make one compact card containing:
 - the exact diff command and merge-base/range;
 - changed-file manifest (path, status, changed-line count, and a short role);
 - standards-source paths;
-- the exact skill paths for active Postgres, Python, and Test audit lanes, plus only the applicable reference paths;
+- the exact skill paths for active Postgres, Python, Test audit, and Markdown review lanes, plus only the applicable reference paths;
 - blueprint and plan paths when present;
 - each lane's assigned paths and question.
 - work kind and class, audit depth, model tier, actual model identifier, and routing reason for each lane.
@@ -222,8 +223,9 @@ when it is unavailable in the checkout.
 | Postgres best practices | PostgreSQL correctness, safety, and performance rules | The diff changes Postgres/Supabase schema, migrations, SQL, queries, indexes, RLS, database functions/jobs, connection handling, or transaction/locking behavior |
 | Python code review | Python architecture, scalability, performance, bad patterns, types, and hygiene | The diff changes Python files or Python configuration |
 | Test audit | Test value, independent contracts, junk patterns, and test-only seams | The diff adds, changes, or removes tests/test support, or changes production seams or behavior whose proof depends on in-scope tests |
+| Markdown review | Artifact duplication, missing decision context, and unclear instructions | The diff adds, changes, or removes Markdown, including skill prompts and documentation |
 
-For documentation-only changes, keep Behavior and Standards. Skip code-only
+For documentation-only changes, keep Behavior, Standards, and Markdown review. Skip code-only
 lanes unless changed paths make one relevant. Review links and examples as
 behavior. Use the evaluator's review lanes as a dispatch check, then apply the
 evidence-based conditions in this table.
@@ -262,9 +264,9 @@ Add the lane-specific question below. State evidence. The parent normalizes
 severity and writes the report.
 
 **Behavior:** *"Find observable behavior that is wrong, incomplete, or
-regresses on edge/error/concurrency paths. Check whether changed behavior has
-meaningful tests that assert its contract, including failure cases where
-relevant."*
+regresses on edge/error/concurrency paths. Report missing behavior coverage,
+including failure cases where relevant. Leave test-value judgments to Test
+audit when that lane is active."*
 
 **Standards:** *"Find documented-standard violations and maintainability,
 style, or §2 smell issues. Cite the standard file and rule. Documented
@@ -288,12 +290,15 @@ and each unrun, pending, or failed shipped gate."*
 
 **Python code review:** *"Read `.agents/skills/python-code-review/SKILL.md`. Check changed Python paths in its priority order: architecture and scalability, performance, correctness and known bad patterns, then hygiene and style. Trace direct callers, callees, tests, and data access as needed. Report only evidence-backed findings with `P0|P1|P2`, `file:line`, impact, and fix. Do not report a micro-optimization or design preference without workload, repository, or code evidence."*
 
-**Test audit:** *"Read `.agents/skills/test-audit/SKILL.md`. In the assigned scope, evaluate changed tests and relevant test-only seams against its authoring gate, junk patterns, and retention bar. Read the production owner and overlapping tests needed to establish whether coverage protects an independent contract or is redundant/implementation-coupled. Report evidence-backed test-quality findings and meaningful coverage gaps; do not recommend deletion based on a pattern match alone. Discovery only; make no edits."*
+**Test audit:** *"Read `.agents/skills/test-audit/SKILL.md`. In the assigned scope, evaluate changed tests and relevant test-only seams against its authoring gate, junk patterns, and retention bar. Read the production owner and overlapping tests needed to establish whether coverage protects an independent contract or is redundant/implementation-coupled. Report evidence-backed test-quality findings; Behavior owns missing behavior coverage. Do not recommend deletion based on a pattern match alone. Discovery only; make no edits."*
+
+**Markdown review:** *"Read `.agents/skills/trim-markdown/SKILL.md`. Check changed Markdown against referenced code, configuration, and command help. Report prose that duplicates those artifacts, omits necessary decision context, or makes instructions ambiguous. Preserve useful links, navigation, and disambiguating examples. Report findings only; make no edits."*
 
 ## 6. Aggregate
 
-Deduplicate reports that identify the same root cause; retain every applicable
-axis in the finding's `Axis` field rather than counting it repeatedly. Verify
+Deduplicate reports that identify the same root cause, including overlap
+between Behavior and Test audit; retain every applicable axis in the finding's
+`Axis` field rather than counting it repeatedly. Verify
 each reported location and normalize severity using the table below. Then sort
 the single findings rollup P0, P1, P2 while retaining the side-by-side axis
 summary. Do not pick a winning axis. End with one line per axis:
@@ -356,6 +361,7 @@ catalog lookup was skipped for that reason)]
 | Postgres best practices | n / not applicable | ... |
 | Python code review | n / not applicable | ... |
 | Test audit | n / not applicable | ... |
+| Markdown review | n / not applicable | ... |
 
 ## Tests
 [Behavior coverage and gaps; include the Test audit verdict/findings when that lane is active]
@@ -369,6 +375,9 @@ Rules:
 - Every finding needs `file:line` (or `file` if line unknown). Blueprint gaps
   may use `arch-blueprints/<slug>/README.md` plus section name.
 - Be specific and actionable; avoid vague praise or generic advice.
+- Read `.agents/skills/trim-markdown/SKILL.md` and apply its pruning rules to
+  report prose while preserving every required section, finding, location,
+  evidence citation, and routing or gate record.
 - Do not **Approve** when any in-scope shipped goal is unmet or any shipped
   gate is unchecked, `PENDING`, unrun, or failed.
 
