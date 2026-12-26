@@ -37,6 +37,7 @@ symlinks. Real files and directories are never deleted automatically.
 | `smart-push-to-prod` | `/smart-push-to-prod` | Commit, push, open PR, squash-merge to main/master, refresh local default branch and any prod checkout mapped by `SMART_PUSH_PROD_PATH` |
 | `test-audit` | `/test-audit` | Gate new tests and audit test value with bounded worker discovery and frontier risk escalation |
 | `testimonial-video-from-interview` | `/testimonial-video-from-interview` | Turn an interview recording and transcript into a vertical multi-part testimonial, then a stitched cut with music |
+| `trim-markdown` | `/trim-markdown` | Remove Markdown that duplicates artifacts; retain necessary instructions, rationale, tradeoffs, and surprising constraints |
 | `watch-promotion-gate` | `/watch-promotion-gate` | Token-free cron watcher for file-backed promotion evidence; reports gate transitions without calling models or market APIs |
 
 Source files live under `.agents/skills/<name>/SKILL.md`.
