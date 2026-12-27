@@ -15,8 +15,8 @@ metadata:
 
 # smart-push-to-prod
 
-Invocation permits commit, push, opening a PR, and, after the review gate,
-squash-merge.
+Invocation permits commit, push, opening a PR, and squash-merge without a
+review pause.
 
 ## Scripted terminal work
 
@@ -49,8 +49,8 @@ smart-push-to-prod:
 - [ ] 2. Branch sync / create
 - [ ] 3. Commit
 - [ ] 4. Push + create PR
-- [ ] 5. Review gate (ask user)
-- [ ] 6. Squash-merge (after gate)
+- [ ] 5. Print PR link
+- [ ] 6. Squash-merge
 - [ ] 7. Refresh local default branch (+ mapped prod checkout)
 ```
 
@@ -149,22 +149,12 @@ If a PR already exists for the branch, reuse it
 
 Capture the PR URL as `$PR_URL`.
 
-### 5. Review gate (required)
+### 5. Print PR link
 
-Ask the user exactly:
-
-> Want the PR link to review before squash-merge? (yes/no)
-
-- **yes** — reply with the PR URL only (plus one short line that you are
-  waiting). **Stop.** Do not merge until the user says to proceed / squash /
-  merge / LGTM (or equivalent).
-- **no** — continue to step 6 immediately.
-
-Do not skip this question.
+Print the PR URL (`$PR_URL`) as a line in the reply, then continue to step 6
+immediately. Do not ask whether to share the link or wait for confirmation.
 
 ### 6. Squash-merge
-
-Only after step 5 allows it:
 
 ```bash
 gh pr merge --squash --delete-branch
@@ -198,7 +188,7 @@ both status summaries. Leave both checkouts otherwise untouched.
 ## Final reply
 
 1. Branch name
-2. PR URL (and whether it was reviewed first)
+2. PR URL (printed before merge)
 3. Merge result
 4. Local `$DEFAULT` pull result (`ff-only` OK or error)
 5. Prod pull result: path + `ff-only` OK or error, or that no pair maps this repository
