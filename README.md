@@ -28,6 +28,7 @@ symlinks. Real files and directories are never deleted automatically.
 | `compr-code-review` | `/compr-code-review` | Structured PR/branch review with worker defaults and frontier security or architecture lanes |
 | `install-ffmpeg` | `/install-ffmpeg` | Install `ffmpeg`/`ffprobe` on macOS, Linux, or Windows when missing |
 | `media-disk-space-archiver` | `/media-disk-space-archiver` | Find large local media missing from an external archive, verify, optionally compress for a target screen size, then move approved files |
+| `operator-runbook` | `/operator-runbook` | Build and verify one resumable shell runbook for privileged production rollout or verification steps |
 | `postgres-best-practices` | `/postgres-best-practices` | Postgres best practices for schema, queries, indexes, connections, RLS, and diagnostics; load before writing or changing anything in a Postgres database |
 | `python-code-review` | `/python-code-review` | Python review focused on architecture, scalability, performance, known bad patterns, and code hygiene |
 | `prep-worktree` | `/prep-worktree` | Create a repo-scoped worktree with an owner lease, non-blocking acquisition, and budgeted reaping |
