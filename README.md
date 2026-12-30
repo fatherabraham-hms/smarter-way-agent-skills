@@ -23,6 +23,7 @@ symlinks. Real files and directories are never deleted automatically.
 
 | Skill | Slash command | Description |
 |-------|---------------|-------------|
+| `agent-postgres` | `/agent-postgres` | Start and stop a disposable local PostgreSQL database on a loopback-only port for agent work (Podman preferred, Docker supported) |
 | `audit-plan` | `/audit-plan` | Deterministic plan lint, then compact applicable-axis review or a full six-axis audit with selective repair checks |
 | `cleanup-branch-noise` | `/cleanup-branch-noise` | Discard branch noise, park unclear work on a CLEANUP branch, land on fresh main/master |
 | `compr-code-review` | `/compr-code-review` | Structured PR/branch review with worker defaults and frontier security or architecture lanes |
