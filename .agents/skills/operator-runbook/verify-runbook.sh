@@ -155,6 +155,11 @@ if [[ "$before_state" != "$(state)" ]]; then
     exit 1
 fi
 
+if [[ ! -x "$RUNBOOK" ]]; then
+    printf 'FAIL: runbook is not executable, so sudo cannot run it; chmod +x\n' >&2
+    exit 1
+fi
+
 printf 'PASS: bash -n\n'
 printf 'PASS: mutation scan (heuristic; covers branches the dry run skips)\n'
 printf 'PASS: dry run completed in a read-only, offline sandbox\n'

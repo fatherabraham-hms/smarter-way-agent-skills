@@ -173,6 +173,7 @@ def runbook_from_template(tmp_path: Path, steps: str, name: str = "runbook") -> 
         + f"\n{steps}\nregister_steps\nrunbook_main \"$@\"\n",
         encoding="utf-8",
     )
+    path.chmod(0o755)
     return path
 
 
@@ -380,3 +381,18 @@ def test_verifier_passes_read_only_checks_of_real_paths(tmp_path):
     result = run(["bash", str(VERIFIER), str(runbook)])
 
     assert result.returncode == 0, result.stderr
+
+
+@needs_bwrap
+def test_verifier_rejects_non_executable_runbook(tmp_path):
+    runbook = runbook_from_template(
+        tmp_path,
+        "check_x() { :; }\napply_x() { :; }\nverify_x() { :; }\n"
+        "register_steps() { step x check_x apply_x verify_x; }",
+    )
+    runbook.chmod(0o644)
+
+    result = run(["bash", str(VERIFIER), str(runbook)])
+
+    assert result.returncode != 0
+    assert "not executable" in result.stderr

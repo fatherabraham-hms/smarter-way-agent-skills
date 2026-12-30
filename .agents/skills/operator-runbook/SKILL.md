@@ -1,96 +1,68 @@
 ---
 name: operator-runbook
 description: >-
-  Build and verify one resumable shell runbook when the user must run
-  privileged or production-checkout steps, or when a rollout or verification
-  checklist needs to become a script instead of copy-pasted commands.
+  Turn a runbook, checklist, or rollout steps into one verified, resumable shell
+  script. Use when the user wants a runbook scripted, or must run privileged or
+  production-checkout commands.
 ---
 
 # operator-runbook
 
-Use the bundled `template.sh` as the runbook library and example. The agent
-does all unprivileged preparation and verification. The agent never runs
-`sudo`, never writes to a production checkout, and never claims that a dry run
-proved root-only behaviour.
+Do all unprivileged preparation yourself. Leave `sudo` and production-checkout
+writes to the user.
 
-Track this checklist and finish each item before the next:
+## 1. Inventory the steps
 
-```text
-- [ ] 1. Gather machine facts and resolve absolute paths
-- [ ] 2. Write the runbook from template.sh
-- [ ] 3. Run verify-runbook.sh (static gate plus sandboxed dry run)
-- [ ] 4. Inspect every check, apply, and verify result
-- [ ] 5. Hand over one absolute-path command and state dry-run limits
-```
+Take them from the runbook the user names, otherwise from the task. Each becomes
+a `step NAME CHECK APPLY VERIFY`. A manual or judgement step becomes a
+`confirm_irreversible` or printed instruction, followed by a VERIFY.
 
-## 1. Gather facts
+Done when every source item maps to a step or is listed as left out, with the
+reason.
 
-Resolve facts from the target machine before writing commands:
+## 2. Gather facts
 
-- production checkout root, confirmed with `git -C <path> rev-parse --show-toplevel`
-- current branch, remote, and the intended resume point
-- absolute deployment paths and service unit name
-- commands available on `PATH` and the original user behind `sudo`
-- whether a unit is `oneshot`; a live trading pass is never restarted as a
-  side effect of verification
+Resolve from the target machine: production checkout root
+(`git -C <path> rev-parse --show-toplevel`), branch, remote, resume point,
+deployment paths, service unit and its type, needed commands.
 
-Record facts in the script's absolute constants. Do not derive the production
-root from `BASH_SOURCE` or from the script directory.
+Done when every constant in the script has an observed value. Ask the user for
+any you cannot observe.
 
-## 2. Write the runbook
+## 3. Write the script
 
-Copy `template.sh` to an absolute path in the working checkout, then replace
-its example constants and steps. Keep every step in the `step NAME CHECK APPLY
-VERIFY` shape:
+Copy [`template.sh`](template.sh) to an absolute path in the working checkout.
+Replace its constants, example steps, and `register_example_steps`.
 
-1. `CHECK` is read-only and runs during the dry run.
-2. `APPLY` performs changes only through `run_mutation`.
-3. `VERIFY` proves the result, or reports why the dry run cannot prove it.
+- CHECK is read-only. APPLY changes state only through `run_mutation`. VERIFY
+  proves the result or says why a dry run cannot.
+- Phases run in separate subshells: recompute values in each.
+- Run Git and other user-scoped commands through `run_as_original_user`, so root
+  leaves no root-owned files and the user's credentials load.
+- Guard irreversible changes with `confirm_irreversible`.
+- Never restart a `oneshot` unit to verify it; it may be a live trading pass.
 
-Each phase runs in a subshell with `set -e`, so the first failing command
-fails the phase, and variables set in one phase do not reach the next.
-Recompute values in each phase. All selected checks run before the first
-apply. `--from-step N` first runs the VERIFY of steps 1 to N-1 and stops if
-one fails, so a resume never skips an incomplete step. Keep pagers disabled. Use
-`run_as_original_user` for Git or other user-scoped commands so a root shell
-loads the original user's login environment and credentials without printing
-secrets. Use `confirm_irreversible` for irreversible changes. The wrapper
-logs step names as the original user, not command arguments or command output.
-In the real run, `run_mutation` refuses to stop, kill, or restart a `oneshot`
-unit. The dry run cannot prove that guard because it has no D-Bus access.
+## 4. Verify
 
-## 3. Verify
+`chmod +x` the script, then run
+[`verify-runbook.sh`](verify-runbook.sh) on it, both by absolute path. Run the
+dry run only through the verifier: a faulty runbook can mutate the machine.
 
-Run `bash /absolute/path/to/verify-runbook.sh /absolute/path/to/runbook.sh`.
-Do not run `runbook.sh --dry-run` directly: a runbook that ignores
-`--dry-run` or mutates in a CHECK would change the machine. The verifier:
+The sandbox has no network, sockets (D-Bus, systemd, Postgres, tmux), or root,
+so a CHECK needing one fails: gather that fact in step 2. If `bwrap` is missing,
+stop and tell the user. The dry run cannot prove the `oneshot` guard.
 
-- runs `bash -n` and `shellcheck` when installed
-- scans for mutating commands outside `run_mutation`, absolute redirections,
-  and `run_mutation NAME git` without `run_as_original_user`; this scan is a
-  heuristic and the only guard for branches the dry run does not execute
-- runs the dry run under `bwrap` with a read-only root, no network, no Unix
-  sockets (no D-Bus, systemd, Postgres, or tmux), and a reset environment
+Done when the verifier passes and every `[apply]` shows `[dry-run]` for each
+mutation.
 
-A CHECK that needs the network, a socket, or a root-only file fails in the
-sandbox. Gather that fact during step 1 instead. If `bwrap` is missing, stop
-and tell the user.
+## 5. Hand off
 
-## 4. Inspect
-
-Read every `[check]`, `[apply]`, and `[verify]` line in the verifier output.
-Every apply must show `[dry-run]` for each mutation.
-
-## 5. Handoff
-
-Only after the verifier passes, give the user exactly
-one command with the runbook's absolute path. Use `--from-step N` only when
-resuming a known completed prefix:
+Give one command, never a list to copy. Add `--from-step N` only to resume a
+known completed prefix.
 
 ```text
 sudo -- /absolute/path/to/runbook.sh [--from-step N]
 ```
 
-After that command, provide a plain list of what the dry run could not verify:
-root-only paths and permissions, interactive confirmations, and external
-production state. Do not give the user a list of individual commands to copy.
+Then list what the dry run did not prove: root-only paths and permissions,
+interactive confirmations, external production state.
