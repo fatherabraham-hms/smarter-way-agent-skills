@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""Run a disposable, loopback-only PostgreSQL container for the current project."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+
+IMAGE = "postgres:17-alpine"
+LABEL = "io.agent-postgres.owner"
+OWNER = "agent-postgres"
+PASSWORD_PATH = "/run/secrets/postgres-password"
+PORT_RE = re.compile(r"^127\.0\.0\.1:(\d+)$")
+ENGINE: str | None = None
+
+
+class CliError(RuntimeError):
+    pass
+
+
+def project_id(cwd: Path) -> str:
+    return hashlib.sha256(str(cwd.resolve()).encode()).hexdigest()[:12]
+
+
+def paths(cwd: Path) -> tuple[str, str, Path]:
+    identifier = project_id(cwd)
+    container = f"agent-pg-{identifier}"
+    network = f"agent-pg-net-{identifier}"
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    state_root = Path(runtime) / "agent-postgres" if runtime else Path.home() / ".cache/agent-postgres"
+    return container, network, state_root / identifier
+
+
+def engine() -> str:
+    global ENGINE
+    if ENGINE is None:
+        if shutil.which("podman"):
+            ENGINE = "podman"
+        elif shutil.which("docker"):
+            ENGINE = "docker"
+        if ENGINE is None:
+            raise CliError("Podman or Docker CLI was not found; install Podman or Docker.")
+    return ENGINE
+
+
+def run_engine(args: list[str], *, timeout: int = 15) -> str:
+    executable = engine()
+    try:
+        result = subprocess.run(
+            [executable, *args], capture_output=True, text=True, timeout=timeout
+        )
+    except FileNotFoundError as exc:
+        raise CliError(f"{executable} CLI was not found.") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise CliError(f"{executable} command timed out: {executable} {' '.join(args[:2])}") from exc
+    if result.returncode:
+        detail = result.stderr.strip() or result.stdout.strip()
+        raise CliError(detail or f"{executable} command failed: {executable} {' '.join(args[:2])}")
+    return result.stdout.strip()
+
+
+def ensure_engine() -> None:
+    executable = engine()
+    if executable == "podman" and (os.environ.get("CONTAINER_HOST") or os.environ.get("CONTAINER_CONNECTION")):
+        endpoint = os.environ.get("CONTAINER_HOST")
+        if not endpoint:
+            connections = json.loads(run_engine(["system", "connection", "list", "--format", "json"]))
+            name = os.environ["CONTAINER_CONNECTION"]
+            selected = next((item for item in connections if item.get("Name") == name), None)
+            if selected is None:
+                raise CliError(f"Podman connection {name!r} was not found.")
+            endpoint = selected.get("URI", "")
+    elif executable == "podman":
+        connections = json.loads(run_engine(["system", "connection", "list", "--format", "json"]))
+        selected = next((item for item in connections if item.get("Default")), None)
+        endpoint = selected.get("URI", "") if selected else "local"
+    elif os.environ.get("DOCKER_HOST") and not os.environ.get("DOCKER_CONTEXT"):
+        endpoint = os.environ["DOCKER_HOST"]
+    else:
+        endpoint = run_engine(["context", "inspect", "--format", "{{ .Endpoints.docker.Host }}"])
+    if endpoint != "local" and not endpoint.startswith(("unix://", "npipe://")):
+        raise CliError(f"A local container engine is required; current endpoint is {endpoint!r}.")
+    run_engine(["info"], timeout=20)
+
+
+def owned(name: str, *, network: bool = False) -> bool:
+    if network:
+        args = ["network", "inspect", "--format", f'{{{{ index .Labels "{LABEL}" }}}}', name]
+    else:
+        args = ["inspect", "--format", f'{{{{ index .Config.Labels "{LABEL}" }}}}', name]
+    result = subprocess.run([engine(), *args], capture_output=True, text=True, timeout=10)
+    if result.returncode:
+        return False
+    return result.stdout.strip() == OWNER
+
+
+def resource_exists(name: str, *, network: bool = False) -> bool:
+    args = [engine(), "network", "inspect", name] if network else [engine(), "inspect", name]
+    result = subprocess.run(args, capture_output=True, text=True, timeout=10)
+    if result.returncode == 0:
+        return True
+    error = result.stderr.lower()
+    if not error.strip() or any(
+        phrase in error
+        for phrase in ("no such object", "not found", "does not exist", "no such network")
+    ):
+        return False
+    raise CliError(error.strip())
+
+
+def remove_resource(args: list[str], name: str, *, network: bool = False) -> None:
+    try:
+        run_engine(args)
+    except CliError:
+        if resource_exists(name, network=network):
+            raise
+
+
+def ensure_state_dir(state_dir: Path) -> None:
+    state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = state_dir.lstat()
+    if not state_dir.is_dir() or state_dir.is_symlink() or info.st_uid != os.getuid():
+        raise CliError(f"Unsafe credential directory: {state_dir}")
+    state_dir.chmod(0o700)
+
+
+def validate_state_dir(state_dir: Path) -> None:
+    try:
+        info = state_dir.lstat()
+    except FileNotFoundError:
+        return
+    if state_dir.is_symlink() or not state_dir.is_dir() or info.st_uid != os.getuid():
+        raise CliError(f"Unsafe credential directory: {state_dir}")
+    state_dir.chmod(0o700)
+
+
+def read_password(state_dir: Path) -> str | None:
+    validate_state_dir(state_dir)
+    path = state_dir / "password"
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if path.is_symlink() or not path.is_file() or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise CliError(f"Unsafe credential file: {path}")
+    value = path.read_text(encoding="ascii").strip()
+    if not re.fullmatch(r"[a-f0-9]{48}", value):
+        raise CliError(f"Invalid credential file: {path}")
+    return value
+
+
+def write_password(state_dir: Path) -> str:
+    password = secrets.token_hex(24)
+    path = state_dir / "password"
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w", encoding="ascii") as file:
+        file.write(password + "\n")
+    return password
+
+
+def connection_url(password: str, container: str) -> str:
+    mapping = run_engine(["port", container, "5432/tcp"])
+    lines = mapping.splitlines()
+    if len(lines) != 1:
+        raise CliError(f"Expected one loopback port mapping, got: {mapping!r}")
+    match = PORT_RE.fullmatch(lines[0].strip())
+    if not match:
+        raise CliError(f"Database is not bound only to IPv4 loopback: {mapping!r}")
+    return f"postgresql://agent:{password}@127.0.0.1:{match.group(1)}/agent"
+
+
+def wait_ready(container: str) -> None:
+    deadline = time.monotonic() + 60
+    consecutive_successes = 0
+    while time.monotonic() < deadline:
+        result = subprocess.run(
+            [engine(), "exec", container, "pg_isready", "-U", "agent", "-d", "agent"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if result.returncode == 0:
+            consecutive_successes += 1
+            if consecutive_successes == 3:
+                return
+        else:
+            consecutive_successes = 0
+        time.sleep(1)
+    raise CliError("PostgreSQL did not remain ready for three checks within 60 seconds.")
+
+
+def up(container: str, network: str, state_dir: Path) -> None:
+    ensure_engine()
+    ensure_state_dir(state_dir)
+    password = read_password(state_dir)
+
+    if owned(container):
+        if not password:
+            raise CliError("Managed container exists without its credential file; run down, then up.")
+        wait_ready(container)
+        print(connection_url(password, container))
+        return
+    if resource_exists(container):
+        raise CliError(f"Refusing to reuse unowned container {container}.")
+    if owned(network, network=True):
+        remove_resource(["network", "rm", network], network, network=True)
+    elif resource_exists(network, network=True):
+        raise CliError(f"Refusing to reuse unowned container network {network}.")
+
+    password_path = state_dir / "password"
+    if password_path.exists():
+        password_path.unlink()
+    password = write_password(state_dir)
+    try:
+        run_engine(["network", "create", "--internal", "--label", f"{LABEL}={OWNER}", network])
+        run_engine(
+            [
+                "run", "--detach", "--name", container,
+                "--label", f"{LABEL}={OWNER}",
+                "--network", network,
+                "--publish", "127.0.0.1::5432/tcp",
+                "--mount", f"type=bind,src={state_dir / 'password'},dst={PASSWORD_PATH},readonly",
+                "--env", "POSTGRES_USER=agent",
+                "--env", "POSTGRES_PASSWORD_FILE=" + PASSWORD_PATH,
+                "--env", "POSTGRES_DB=agent",
+                IMAGE,
+            ],
+            timeout=120,
+        )
+        wait_ready(container)
+        print(connection_url(password, container))
+    except (CliError, OSError, subprocess.SubprocessError):
+        if owned(container):
+            try:
+                remove_resource(["rm", "--force", container], container)
+            except CliError as cleanup_error:
+                print(f"agent-postgres: container cleanup failed: {cleanup_error}", file=sys.stderr)
+        if owned(network, network=True):
+            try:
+                remove_resource(["network", "rm", network], network, network=True)
+            except CliError as cleanup_error:
+                print(f"agent-postgres: network cleanup failed: {cleanup_error}", file=sys.stderr)
+        (state_dir / "password").unlink(missing_ok=True)
+        raise
+
+
+def down(container: str, network: str, state_dir: Path) -> None:
+    ensure_engine()
+    validate_state_dir(state_dir)
+    if resource_exists(container):
+        if not owned(container):
+            raise CliError(f"Refusing to remove unowned container {container}.")
+        remove_resource(["rm", "--force", container], container)
+    if resource_exists(network, network=True):
+        if not owned(network, network=True):
+            raise CliError(f"Refusing to remove unowned container network {network}.")
+        remove_resource(["network", "rm", network], network, network=True)
+    (state_dir / "password").unlink(missing_ok=True)
+    try:
+        state_dir.rmdir()
+    except FileNotFoundError:
+        pass
+    except OSError:
+        pass
+    print("Disposable PostgreSQL instance removed.")
+
+
+def status(container: str, state_dir: Path) -> None:
+    ensure_engine()
+    if not owned(container):
+        print("Database is not running.")
+        return
+    password = read_password(state_dir)
+    if not password:
+        raise CliError("Managed container exists without its credential file; run down, then up.")
+    wait_ready(container)
+    print(connection_url(password, container))
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=("up", "down", "status"))
+    args = parser.parse_args(argv)
+    container, network, state_dir = paths(Path.cwd())
+    try:
+        if args.command == "up":
+            up(container, network, state_dir)
+        elif args.command == "down":
+            down(container, network, state_dir)
+        else:
+            status(container, state_dir)
+    except (CliError, OSError, subprocess.SubprocessError) as exc:
+        print(f"agent-postgres: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
