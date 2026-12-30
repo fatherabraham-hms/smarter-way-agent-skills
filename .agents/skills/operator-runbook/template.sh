@@ -241,6 +241,11 @@ runbook_main() {
         printf '%s\n' '- External services and production state were not changed.'
     else
         printf 'Runbook completed successfully. Log: %s\n' "$LOG_FILE"
+        # Only scripts written to a throwaway directory delete themselves.
+        if [[ $RUNBOOK_SCRIPT_PATH == */operator-runbooks/* ]]; then
+            run_mutation cleanup rm -f -- "$RUNBOOK_SCRIPT_PATH"
+            printf 'Removed %s\n' "$RUNBOOK_SCRIPT_PATH"
+        fi
     fi
 }
 

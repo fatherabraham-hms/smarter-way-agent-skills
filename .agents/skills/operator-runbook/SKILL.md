@@ -31,7 +31,8 @@ any you cannot observe.
 
 ## 3. Write the script
 
-Copy [`template.sh`](template.sh) to an absolute path in the working checkout.
+Copy [`template.sh`](template.sh) into `$XDG_RUNTIME_DIR/operator-runbooks/`, or
+`$(mktemp -d)/operator-runbooks/` if that is unset.
 Replace its constants, example steps, and `register_example_steps`.
 
 - CHECK is read-only. APPLY changes state only through `run_mutation`. VERIFY
@@ -63,6 +64,9 @@ known completed prefix.
 ```text
 sudo -- /absolute/path/to/runbook.sh [--from-step N]
 ```
+
+Tell the user the script deletes itself after a successful run. A failed one
+stays for resume until a restart or logout; if it is gone, write it again.
 
 Then list what the dry run did not prove: root-only paths and permissions,
 interactive confirmations, external production state.

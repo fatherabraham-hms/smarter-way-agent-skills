@@ -396,3 +396,34 @@ def test_verifier_rejects_non_executable_runbook(tmp_path):
 
     assert result.returncode != 0
     assert "not executable" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("folder", "args", "apply", "kept"),
+    [
+        ("operator-runbooks", [], ":", False),
+        ("operator-runbooks", ["--dry-run"], ":", True),
+        ("operator-runbooks", [], "false", True),
+        ("scripts", [], ":", True),
+    ],
+)
+def test_script_removes_itself_only_after_a_successful_throwaway_run(
+    tmp_path, folder, args, apply, kept
+):
+    directory = tmp_path / folder
+    directory.mkdir()
+    fixture = write_fixture(
+        directory,
+        f"""
+check_ok() {{ :; }}
+apply_x() {{ {apply}; }}
+verify_ok() {{ :; }}
+step x check_ok apply_x verify_ok
+runbook_main "$@"
+""",
+    )
+    env = os.environ | {"RUNBOOK_LOG_FILE": str(tmp_path / "runbook.log")}
+
+    run(["bash", str(fixture), *args], env=env)
+
+    assert fixture.exists() is kept
