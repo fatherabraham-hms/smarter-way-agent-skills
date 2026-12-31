@@ -121,7 +121,7 @@ Check the current feature's flag on every audit.
 
 Confirm that each cited location exists. Accept each pass's `Pass`, `Fail`, or `N/A`. Re-dispatch an axis once when a rule line is missing or a location is outside the plan set.
 
-Apply the cached-axis repair protocol in the shared work policy. Reuse every complete passing report not selected by `repair_review.axes`, preserve its routing evidence, and merge it with new valid reports. Keep each axis's two-attempt repair count across dispatches. A wording-only repair needs no model recheck. Return **Revise** after an axis's second valid post-repair failure; do not offer another repair. Use a full six-axis frontier audit only when the repair changes a security boundary, architecture decision, or end-to-end flow.
+Apply the cached-axis repair protocol in the shared work policy. Use the evaluator's `repair_review` selection. Return **Revise** when an axis exhausts its repair budget.
 
 Before applying a repair, evaluate it with `stage: repair`. Stop if the evaluator returns `blocked`. If the repair requires a human gate, wait for the user's approval and pass it separately with `--human-decision`. Otherwise, continue at the routed tier. Use `repair_review.axes` and `repair_review.depth` to select the recheck.
 
@@ -129,7 +129,7 @@ Done when every required axis has a complete cached or new passing report, or an
 
 ## 5. Roll up
 
-Write the report yourself from cached complete reports and new valid rechecks. Include work kind, class, audit depth, model tiers and identifiers, and the routing reasons, preserving the original evidence for cached reports. Deduplicate one gap that several axes hit, and keep every axis on that row. An axis is Fail when any of its rules is Fail. The plan is **Revise** when any required axis is Fail, otherwise **Pass**. List Fail, then Pass, then N/A.
+Write the report yourself from cached complete reports and new valid rechecks. Include work kind, class, audit depth, model tiers and identifiers, and the routing reasons. Deduplicate one gap that several axes hit, and keep every axis on that row. An axis is Fail when any of its rules is Fail. The plan is **Revise** when any required axis is Fail, otherwise **Pass**. List Fail, then Pass, then N/A.
 
 ```markdown
 # Plan audit: [title]

@@ -104,4 +104,4 @@ Keep each subagent report within 250 words. Use `paths`, `findings`, `evidence`,
 
 Keep the context ledger within 300 words. Record the ticket or PR revision, settled decisions with source pointers, changed paths, evidence pointers, open gates, verification state, and next action. Extract only the title, labels, acceptance criteria, relevant comments, and changed-path context. Read other comments only to resolve a stated ambiguity. Redact credentials, personal data, and secrets before model or tracker use.
 
-Keep the final reducer within 500 words. Report the classification, model tier and model identifiers with routing reasons, audit depth, checks and evidence, findings, and remaining human gates. Use one reducer after implementation and review. Do not repeat full audits after a safe repair.
+Keep the final reducer within 500 words. Report the classification, model tier and model identifiers with routing reasons, audit depth, checks and evidence, findings, and remaining human gates. Use one reducer after implementation and review.

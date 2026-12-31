@@ -12,7 +12,7 @@ If `PREP_WORKTREE_ID` is set, run `prep-worktree guard` before the first edit. I
 
 Use /tdd where possible, at pre-agreed seams.
 
-For migration work, follow the shared migration verification contract. Start `agent-postgres` before the affected-test baseline or first migration edit, recover its URL with `status` in later shells, run only affected database tests after each migration edit and during final verification, and discard it with `down`. These focused tests replace the final full suite for migration work.
+For migration work, follow the shared migration verification contract. Its focused tests replace the final full suite.
 
 Run deterministic checks before model review. For code changes, use the `--scan-only` command in the shared work-policy. Scan `case.json` and every changed production text file from the actual diff. Also run typechecking and focused tests regularly. Non-migration code runs the full suite once at the end.
 

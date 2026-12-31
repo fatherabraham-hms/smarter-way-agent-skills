@@ -92,7 +92,7 @@ Use this path only when the evaluator returns work class `minor`, audit depth `c
 
 1. Write one concise redacted spec and one plan. Keep each within 500 words. Skip routine grilling and ticket fan-out. If a human-gated decision appears, stop and use the full path.
 2. Run `plan_lint.py` before model review. It checks plan structure, local Markdown links, and sensitive content. Fix every finding. Keep planned source additions in the changed-path table with status `add`; do not create placeholders.
-3. Ask the routed model to review only the applicable plan-audit axes. Use a worker by default. Give it the plan, decision card, and relevant source paths. Apply the shared cached-axis repair protocol and two-attempt budget; wording-only repairs need no model recheck. Escalate security, logical-continuity, architecture, high-severity, or unresolved-disagreement findings to frontier review.
+3. Ask the routed model to review only the applicable plan-audit axes. Use a worker by default. Give it the plan, decision card, and relevant source paths. Apply the shared cached-axis repair protocol. Escalate security, logical-continuity, architecture, high-severity, or unresolved-disagreement findings to frontier review.
 4. Pass the settled decisions, context ledger, plan path, and accepted test seams to `smart-implement`. Use a worker for bounded implementation, tests, and documentation. Run the required deterministic checks before code review.
 5. Run `/compr-code-review` on applicable lanes. For documentation-only work, review behavior and standards and skip code-only lanes unless changed paths make a lane relevant. Use a frontier model for security or architecture review.
 6. Update the wiki only for a durable decision. Run one final reducer. Keep it within 500 words and report evidence, verification, and remaining human gates.
@@ -144,7 +144,7 @@ Run `plan_lint.py` before model review. Run `audit-plan` on a fresh subagent at 
 
 Pass the plan-set paths, policy decision, and resolved audit skill path. Require the frontier tier for all six axis passes. Stop if no frontier model is available. Do not substitute a worker model.
 
-If the result is **Revise**, apply the shared cached-axis repair protocol. Reuse complete passing reports outside `repair_review.axes`, including their routing evidence, and keep each axis's two-attempt repair count across fresh dispatches. A wording-only repair needs no model recheck. After an axis's second valid post-repair failure, stop with its unresolved findings instead of starting another audit round. Use a full frontier audit only when a repair changes a security boundary, architecture decision, or end-to-end flow. Route security or logical-continuity findings, high-severity repairs, and unresolved worker disagreement to frontier review, even when the recheck stays narrow.
+If the result is **Revise**, apply the shared cached-axis repair protocol. Use the evaluator's `repair_review` scope and tier. Stop with unresolved findings when an axis exhausts its repair budget.
 
 After a **Pass**, check the human gates. If one is open, send the decision question and pause. If one is rejected, stop or draft alternatives for the human. Publish the audited redacted spec only when every required gate is approved. Check that the published revision matches the local spec and that the intended readers can access it.
 
@@ -160,7 +160,7 @@ Done when every ticket has acceptance criteria and blocking edges, and no ticket
 
 ### 6. Implement
 
-Record baseline typecheck and test results on the base commit for code changes. For migration work, start `agent-postgres` before recording the affected database-test baseline and pass its resolved procedure path to the implementation subagent. Skip code checks for documentation-only work.
+Record baseline typecheck and test results on the base commit for code changes. For migration work, follow the shared migration verification contract and pass the resolved `agent-postgres` procedure path to the implementation subagent. Skip code checks for documentation-only work.
 
 Delegate implementation to a fresh subagent in this worktree. Do not create another worktree. Give it the spec, tickets, plan paths, and accepted test seams.
 
@@ -175,7 +175,7 @@ Require the subagent to:
 - Use a worker model for bounded implementation and tests. Record its model identifier and routing reason. Route security, architecture, and final boundary decisions to frontier review.
 - Stop before implementing any newly discovered security-sensitive or major-architecture choice. Update the policy facts, ask the human, and resume only after approval.
 - Compare the actual diff with the policy classification and risk flags. Reclassify unrecorded changes before review. Stop when the new classification opens a human gate.
-- Run deterministic checks before model review. For code changes, use the `--scan-only` command in the shared work policy. Scan `case.json` and every changed production text file from the actual diff. Then run typechecking and the tests required by the current decision card. Non-migration code includes the full test suite. Migration work uses only affected database tests against `agent-postgres` after each migration edit and during final verification, then discards the database. For documentation-only work, run `plan_lint.py` and `git diff --check` instead of code checks.
+- Run deterministic checks before model review. For code changes, use the `--scan-only` command in the shared work policy. Scan `case.json` and every changed production text file from the actual diff. Then run typechecking and the tests required by the current decision card. For documentation-only work, run `plan_lint.py` and `git diff --check` instead of code checks.
 - Run a fresh `compr-code-review` on the final diff.
 - Keep each subagent report within 250 words. Include paths, findings, evidence, and next action.
 - Repeat fixes and reviews until no finding introduced by this work remains open.
@@ -189,7 +189,7 @@ Done when the verified HEAD contains the implementation. It adds no test or type
 
 Read the wiki index and relevant pages. Record durable decisions, the audit result, environment fixes, and implementation evidence.
 
-When the wiki is in this repo, commit its changes in this worktree. For code changes, run typechecking and the tests required by the current decision card; migration work retains its focused database-test exception. For documentation-only changes, run `plan_lint.py` and `git diff --check`. Then run a fresh `compr-code-review` on the new HEAD. Fix findings in new commits. Repeat until no new test failures or review findings remain. Return the updated HEAD.
+When the wiki is in this repo, commit its changes in this worktree. For code changes, run typechecking and the tests required by the current decision card. For documentation-only changes, run `plan_lint.py` and `git diff --check`. Then run a fresh `compr-code-review` on the new HEAD. Fix findings in new commits. Repeat until no new test failures or review findings remain. Return the updated HEAD.
 
 When the shared wiki is outside this repo, check that its path is not protected and has no `prod` component. Ask before writing to a protected path. Report that an external wiki is outside the PR.
 
