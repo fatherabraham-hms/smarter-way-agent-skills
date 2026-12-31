@@ -34,7 +34,9 @@ Run the full six-axis audit for larger work and for any security-sensitive, publ
 
 Use compact audit only for minor work with no security, public exposure, public-contract, datastore, service, permission-boundary, deployment-topology, or architecture change. Run `plan_lint.py` before model review. It checks plan structure and scans redacted artifacts. Ask a worker to review only the applicable axes returned by the evaluator.
 
-Rerun only the affected axes after a repair. Use a full six-axis frontier audit only when the repair changes a security boundary, architecture, or an end-to-end flow. Route security or logical-continuity findings, high-severity repairs, and unresolved worker disagreement to frontier adjudication, even when the recheck stays narrow.
+Cache every complete axis report for the audit interaction, including its model and routing evidence. After a repair, invalidate exactly `repair_review.axes`; a full-six-axis repair invalidates every axis. Reuse cached passing reports in the rollup and dispatch only missing required reports. A wording-only repair with no changed rule meaning keeps every cached report and needs no model recheck.
+
+Allow two actual post-repair rechecks per failing axis during the audit interaction. The initial failure and the one-time malformed-output redispatch consume no repair attempt. Keep the count across fresh subagents and later passes. After the second valid post-repair failure, return **Revise** with the unresolved findings and authorize no third repair. Use a full six-axis frontier audit only when the repair changes a security boundary, architecture, or an end-to-end flow. Route security or logical-continuity findings, high-severity repairs, and unresolved worker disagreement to frontier adjudication, even when the recheck stays narrow.
 
 ## Keep plans small and checkable
 
@@ -92,7 +94,9 @@ The plan has these headings: `## Scope`, `## Work classification`, `## Changed p
 
 List paths in a `Role | Path | Status` table. Use `source`, `spec`, `flow`, `glossary`, or `blueprint` roles. Use `existing` for present files and `add` for new source files. Define every `glossary_terms` entry as `- Term: definition` under `## Glossary`. If no domain terms change, say so.
 
-The linter reports a path and line for missing or empty headings, invalid classification, path/status mismatches, missing files marked `existing`, missing glossary definitions, missing or inline flow diagrams, broken local Markdown links, over-budget compact plans, and possible secret or personal data. Use `--scan-only` on the redacted case and every changed production text file from the actual diff. Do not rely only on the planned-path list. Fix every finding before model review. Audit lanes still judge meaning.
+The linter reports a path and line for missing or empty headings, invalid classification, path/status mismatches, missing files marked `existing`, missing glossary definitions, missing or inline flow diagrams, broken local Markdown links, over-budget compact plans, possible secret or personal data, and unescaped `%` wildcards in SQL `LIKE`/`ILIKE` patterns whose statement uses `%s`. Use `--scan-only` on the redacted case and every changed production text file from the actual diff. Do not rely only on the planned-path list. Fix every finding before model review. Audit lanes still judge meaning.
+
+For migration work, start `agent-postgres` before recording the affected database-test baseline or making the first migration edit. Recover its URL with `status` in a later shell. Run only the affected database tests after each migration edit and during final verification, then discard the database with `down`. These are the migration task's `focused_tests`; the evaluator omits `full_test_suite`. Non-migration code retains the full-suite check.
 
 ## Bound reports and context
 
@@ -100,4 +104,4 @@ Keep each subagent report within 250 words. Use `paths`, `findings`, `evidence`,
 
 Keep the context ledger within 300 words. Record the ticket or PR revision, settled decisions with source pointers, changed paths, evidence pointers, open gates, verification state, and next action. Extract only the title, labels, acceptance criteria, relevant comments, and changed-path context. Read other comments only to resolve a stated ambiguity. Redact credentials, personal data, and secrets before model or tracker use.
 
-Keep the final reducer within 500 words. Report the classification, model tier and model identifiers with routing reasons, audit depth, checks and evidence, findings, and remaining human gates. Use one reducer after implementation and review. Do not repeat full audits after a safe repair.
+Keep the final reducer within 500 words. Report the classification, model tier and model identifiers with routing reasons, audit depth, checks and evidence, findings, and remaining human gates. Use one reducer after implementation and review.

@@ -405,6 +405,24 @@ def test_code_review_checks_are_ordered_before_model_review():
     ]
 
 
+@pytest.mark.parametrize(
+    "stage", ("implementation", "tests", "documentation", "wiki", "review")
+)
+def test_migration_checks_stay_focused_without_full_suite(stage):
+    case = load_fixture("larger_feature.json")["input"]
+    case["ticket"]["change_surfaces"].append("migration")
+    case["stage"] = stage
+    if stage == "review":
+        case["review_lane"] = "behavior"
+
+    result = load_policy().evaluate_policy(
+        case, human_decisions={"major_architecture": "approved"}
+    )
+
+    assert "focused_tests" in result["required_checks"]
+    assert "full_test_suite" not in result["required_checks"]
+
+
 def test_documentation_review_without_a_plan_skips_plan_link_checks():
     case = load_fixture("documentation_review.json")["input"]
     case["plan"]["present"] = False

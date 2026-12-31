@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Check plan structure, path status, and sensitive content before review."""
+"""Check plan structure, sensitive content, and SQL placeholders before review."""
 
 from __future__ import annotations
 
 import argparse
+import ast
 from html import unescape
+import io
 import json
 import re
 import sys
+import tokenize
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -117,6 +120,28 @@ SENSITIVE_PATTERNS = (
     re.compile(r"(?<![\w.+-])[\w.+-]{1,64}@[\w.-]+\.[A-Za-z]{2,}"),
 )
 PAYMENT_CARD_CANDIDATE = re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)")
+SQL_LIKE_EXPRESSION = re.compile(
+    r"\bI?LIKE\b(.*?)(?=\b(?:AND|OR|WHERE|GROUP|HAVING|ORDER|LIMIT|OFFSET|"
+    r"RETURNING|UNION|JOIN|ON|WHEN|THEN|ELSE|END|VALUES|SET)\b|$)",
+    re.IGNORECASE | re.DOTALL,
+)
+SQL_QUOTED_TEXT = re.compile(
+    r"(?:E'(?:\\.|''|[^'])*'|\$[A-Za-z_0-9]*\$.*?\$[A-Za-z_0-9]*\$|"
+    r"'(?:''|[^'])*')",
+    re.IGNORECASE | re.DOTALL,
+)
+SQL_COMMENT_OR_QUOTE = re.compile(
+    r"--[^\n]*|/\*.*?\*/|\"(?:\"\"|[^\"])*\"|"
+    r"(?:E'(?:\\.|''|[^'])*'|\$[A-Za-z_0-9]*\$.*?\$[A-Za-z_0-9]*\$|"
+    r"'(?:''|[^'])*')",
+    re.IGNORECASE | re.DOTALL,
+)
+SQL_STATEMENT = re.compile(r"[^;]+(?:;|$)", re.DOTALL)
+SQL_START = re.compile(
+    r"^\s*(?:SELECT|INSERT|UPDATE|DELETE|WITH|MERGE|CREATE|ALTER|DROP|EXPLAIN)\b",
+    re.IGNORECASE,
+)
+PERCENT_RUN = re.compile(r"%+")
 
 
 def _display_path(path: Path, root: Path) -> str:
@@ -433,6 +458,164 @@ def _sensitive_findings(path: str, text: str) -> list[LintFinding]:
                 _finding(path, line_number, "PL010", "possible personal or secret data")
             )
     return findings
+
+
+def _mask_sql(text: str, *, quotes: bool) -> str:
+    def mask(match: re.Match[str]) -> str:
+        token = match.group()
+        if not quotes and token.startswith(("'", '"', "E", "e", "$")):
+            return token
+        return re.sub(r"[^\n]", " ", token)
+
+    return SQL_COMMENT_OR_QUOTE.sub(mask, text)
+
+
+def _is_string_expression(node: ast.AST) -> bool:
+    if isinstance(node, ast.Constant):
+        return isinstance(node.value, str)
+    if isinstance(node, ast.JoinedStr):
+        return True
+    return (
+        isinstance(node, ast.BinOp)
+        and isinstance(node.op, ast.Add)
+        and (_is_string_expression(node.left) or _is_string_expression(node.right))
+    )
+
+
+def _python_sql_segments(text: str) -> list[list[tuple[str, int, int]]]:
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return []
+    parents = {
+        child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)
+    }
+    segments = []
+    for node in ast.walk(tree):
+        if not _is_string_expression(node):
+            continue
+        parent = parents.get(node)
+        if parent is not None and _is_string_expression(parent):
+            continue
+        source = ast.get_source_segment(text, node)
+        if source is None:
+            continue
+        parts = []
+        try:
+            tokens = tokenize.generate_tokens(io.StringIO(source).readline)
+            for token in tokens:
+                if token.type == tokenize.NAME or token.string == "{":
+                    value = " "
+                elif token.type == tokenize.STRING:
+                    value = ast.literal_eval(token.string)
+                    if not isinstance(value, str):
+                        raise ValueError("not a text literal")
+                elif tokenize.tok_name[token.type] == "FSTRING_MIDDLE":
+                    value = token.string
+                else:
+                    continue
+                parts.append(
+                    (
+                        value,
+                        node.lineno + token.start[0] - 1,
+                        node.lineno + token.end[0] - 1,
+                    )
+                )
+        except (SyntaxError, ValueError, tokenize.TokenError):
+            continue
+        if parts:
+            segments.append(parts)
+    return segments
+
+
+def _sql_statement_segments(path: str, text: str) -> list[list[tuple[str, int, int]]]:
+    suffix = Path(path).suffix.casefold()
+    if suffix == ".py":
+        return _python_sql_segments(text)
+    if suffix != ".sql":
+        return []
+    masked = _mask_sql(text, quotes=True)
+    return [
+        [
+            (
+                text[match.start() : match.end()],
+                text.count("\n", 0, match.start()) + 1,
+                text.count("\n", 0, match.end()) + 1,
+            )
+        ]
+        for match in SQL_STATEMENT.finditer(masked)
+    ]
+
+
+def _has_pyformat_placeholder(statement: str) -> bool:
+    return any(
+        len(run.group()) % 2 == 1 and statement[run.end() :].startswith("s")
+        for run in PERCENT_RUN.finditer(statement)
+    )
+
+
+def _sql_pattern(quoted: str) -> tuple[str, int]:
+    if quoted[:2].casefold() == "e'":
+        return quoted[2:-1], 2
+    if quoted.startswith("$"):
+        opening = re.match(r"\$[A-Za-z_0-9]*\$", quoted)
+        if opening is not None:
+            return quoted[opening.end() : -opening.end()], opening.end()
+    return quoted[1:-1], 1
+
+
+def _sql_wildcard_offsets(statement: str) -> list[int]:
+    code = _mask_sql(statement, quotes=False)
+    if not SQL_START.search(code) or not _has_pyformat_placeholder(code):
+        return []
+    masked = _mask_sql(code, quotes=True)
+    offsets = []
+    for expression in SQL_LIKE_EXPRESSION.finditer(masked):
+        original = code[expression.start(1) : expression.end(1)]
+        for quoted in SQL_QUOTED_TEXT.finditer(original):
+            pattern, pattern_offset = _sql_pattern(quoted.group())
+            for run in PERCENT_RUN.finditer(pattern):
+                if len(run.group()) % 2 == 0:
+                    continue
+                if pattern[run.end() :].startswith("s"):
+                    continue
+                offsets.append(
+                    expression.start(1) + quoted.start() + pattern_offset + run.end() - 1
+                )
+    return offsets
+
+
+def _sql_wildcard_findings(path: str, text: str) -> list[LintFinding]:
+    findings = []
+    reported_lines = set()
+    for parts in _sql_statement_segments(path, text):
+        statement = "".join(part[0] for part in parts)
+        for offset in _sql_wildcard_offsets(statement):
+            part_start = 0
+            for value, start_line, end_line in parts:
+                if offset < part_start + len(value):
+                    local_offset = offset - part_start
+                    line = min(
+                        start_line + value.count("\n", 0, local_offset),
+                        end_line,
+                    )
+                    if line not in reported_lines:
+                        reported_lines.add(line)
+                        findings.append(
+                            _finding(
+                                path,
+                                line,
+                                "PL018",
+                                "unescaped % in SQL LIKE pattern with %s placeholder; use %% for literal percent",
+                            )
+                        )
+                    break
+                part_start += len(value)
+    return findings
+
+
+def _content_findings(path: str, text: str) -> list[LintFinding]:
+    return [*_sensitive_findings(path, text), *_sql_wildcard_findings(path, text)]
 
 
 def _has_payment_card(text: str) -> bool:
@@ -1075,7 +1258,7 @@ def _artifact_findings(
     findings.extend(
         finding
         for path, text in sources
-        for finding in _sensitive_findings(path, text)
+        for finding in _content_findings(path, text)
     )
     return findings
 
@@ -1183,7 +1366,7 @@ def _scan_files(files: Sequence[Path], repo_root: Path) -> list[LintFinding]:
                 _finding(_display_path(target, root), 1, "PL016", "cannot read scan file")
             )
             continue
-        findings.extend(_sensitive_findings(_display_path(target, root), text))
+        findings.extend(_content_findings(_display_path(target, root), text))
     return sorted(
         findings,
         key=lambda item: (item["path"], item["line"], item["code"]),
@@ -1198,7 +1381,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--scan-only",
         action="store_true",
-        help="scan listed files for possible secrets and personal data",
+        help="scan listed files for sensitive data and unsafe SQL wildcards",
     )
     parser.add_argument(
         "--file",
