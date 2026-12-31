@@ -12,7 +12,9 @@ If `PREP_WORKTREE_ID` is set, run `prep-worktree guard` before the first edit. I
 
 Use /tdd where possible, at pre-agreed seams.
 
-Run deterministic checks before model review. For code changes, use the `--scan-only` command in the shared work policy. Scan `case.json` and every changed production text file from the actual diff. Also run typechecking and focused tests regularly. Run the full suite once at the end.
+For migration work, follow the shared migration verification contract. Start `agent-postgres` before the affected-test baseline or first migration edit, recover its URL with `status` in later shells, run only affected database tests after each migration edit and during final verification, and discard it with `down`. These focused tests replace the final full suite for migration work.
+
+Run deterministic checks before model review. For code changes, use the `--scan-only` command in the shared work-policy. Scan `case.json` and every changed production text file from the actual diff. Also run typechecking and focused tests regularly. Non-migration code runs the full suite once at the end.
 
 For documentation-only changes with a plan, run `plan_lint.py` to check plan structure, sensitive content, and local Markdown links. Without a plan, run `plan_lint.py --scan-only --repo-root . --file case.json` and add one `--file path` for each changed Markdown file. Run `git diff --check` and skip typechecking and code test suites.
 

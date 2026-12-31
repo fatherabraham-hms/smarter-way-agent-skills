@@ -50,6 +50,21 @@ def lint(
     return subprocess.run(command, capture_output=True, text=True)
 
 
+def scan_file(tmp_path, filename, text):
+    artifact = tmp_path / filename
+    artifact.write_text(text, encoding="utf-8")
+    command = [
+        sys.executable,
+        str(LINTER),
+        "--scan-only",
+        "--repo-root",
+        str(tmp_path),
+        "--file",
+        str(artifact),
+    ]
+    return subprocess.run(command, capture_output=True, text=True)
+
+
 def test_valid_minor_plan_passes_with_concrete_existing_paths(tmp_path):
     case = json.loads((FIXTURES / "plan_lint_minor.json").read_text(encoding="utf-8"))
 
@@ -624,6 +639,160 @@ def test_compact_spec_at_word_budget_passes(tmp_path):
 
     assert result.returncode == 0
     assert json.loads(result.stdout) == {"findings": [], "status": "pass"}
+
+
+@pytest.mark.parametrize(
+    "filename,source,expected_line",
+    (
+        (
+            "query.py",
+            'cursor.execute("SELECT * FROM users WHERE name LIKE \'%alice%\' AND id = %s", (user_id,))\n',
+            1,
+        ),
+        (
+            "query.py",
+            'cursor.execute("""SELECT * FROM users\nWHERE name ILIKE \'%alice\'\nAND id = %s""", (user_id,))\n',
+            2,
+        ),
+        (
+            "query.py",
+            'cursor.execute("SELECT * FROM users WHERE name LIKE \'%\' || %s || \'%\'", (name,))\n',
+            1,
+        ),
+        (
+            "query.sql",
+            "SELECT * FROM users\nWHERE name LIKE '%alice%'\nAND id = %s;\n",
+            2,
+        ),
+        (
+            "query.py",
+            'cursor.execute("SELECT * FROM users WHERE name LIKE \'%and%\' AND id = %s", (user_id,))\n',
+            1,
+        ),
+        (
+            "query.py",
+            'cursor.execute("SELECT * FROM users WHERE name LIKE \'%x%\'" + " AND id = %s", (user_id,))\n',
+            1,
+        ),
+        (
+            "query.py",
+            'cursor.execute("SELECT * FROM users WHERE name LIKE "\n    "\'%alice%\'"\n    " AND id = %s", (user_id,))\n',
+            2,
+        ),
+        (
+            "query.sql",
+            "SELECT * FROM users WHERE name LIKE '%a; b%' AND id = %s;\n",
+            1,
+        ),
+        (
+            "query.py",
+            'cursor.execute(f"SELECT * FROM users WHERE name LIKE \'%{term}%\' AND id = %s", (user_id,))\n',
+            1,
+        ),
+        (
+            "query.py",
+            'query = "SELECT * FROM users WHERE name LIKE \'%x%\' " + clause + " AND id = %s"\n',
+            1,
+        ),
+        (
+            "query.sql",
+            "SELECT * FROM users WHERE name LIKE $$%x%$$ AND id = %s;\n",
+            1,
+        ),
+        (
+            "query.sql",
+            "SELECT * FROM users WHERE name LIKE E'%a\\'b%' AND id = %s;\n",
+            1,
+        ),
+        (
+            "query.sql",
+            "EXPLAIN SELECT * FROM users WHERE name LIKE '%x%' AND id = %s;\n",
+            1,
+        ),
+    ),
+)
+def test_sql_wildcard_with_pyformat_placeholder_reports_pl018(
+    tmp_path, filename, source, expected_line
+):
+    result = scan_file(tmp_path, filename, source)
+
+    report = json.loads(result.stdout)
+    assert result.returncode == 1
+    assert report["findings"] == [
+        {
+            "code": "PL018",
+            "line": expected_line,
+            "message": "unescaped % in SQL LIKE pattern with %s placeholder; use %% for literal percent",
+            "path": filename,
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    "filename,source",
+    (
+        (
+            "query.py",
+            'cursor.execute("SELECT * FROM users WHERE name LIKE \'%%alice%%\' AND id = %s", (user_id,))\n',
+        ),
+        ("query.py", 'cursor.execute("SELECT * FROM users WHERE name LIKE \'%s\'", (name,))\n'),
+        ("query.py", 'cursor.execute("SELECT * FROM users WHERE name LIKE \'%alice%\'")\n'),
+        ("query.py", 'cursor.execute("SELECT * FROM users WHERE name LIKE \'%%%s\'", (name,))\n'),
+        ("query.py", 'message = "format %s: 100%"\n'),
+        ("query.py", 'remainder = value % 3\n'),
+        (
+            "query.py",
+            'description = "Example SQL: SELECT * FROM users WHERE name LIKE \'%x%\' AND id = %s"\n',
+        ),
+        (
+            "query.py",
+            '# cursor.execute("SELECT * FROM users WHERE name LIKE \'%alice%\' AND id = %s")\n',
+        ),
+        (
+            "query.py",
+            'cursor.execute("SELECT * FROM users WHERE name LIKE \'%\' AND label = \'%%s\'")\n',
+        ),
+        ("query.sql", "SELECT * FROM users WHERE name LIKE '%%alice%%' AND id = %s;\n"),
+        ("query.sql", "-- SELECT * FROM users WHERE name LIKE '%alice%' AND id = %s;\n"),
+        ("query.txt", "SQL: SELECT * FROM users WHERE name LIKE '%alice%' AND id = %s\n"),
+    ),
+)
+def test_sql_wildcard_scan_accepts_escaped_or_unrelated_percent(
+    tmp_path, filename, source
+):
+    result = scan_file(tmp_path, filename, source)
+
+    assert result.returncode == 0
+    assert json.loads(result.stdout) == {"findings": [], "status": "pass"}
+
+
+def test_plan_lint_checks_declared_python_source_for_sql_wildcards(tmp_path):
+    case = json.loads((FIXTURES / "plan_lint_minor.json").read_text(encoding="utf-8"))
+    case["ticket"]["work_kind"] = "feature"
+    case["ticket"]["change_surfaces"] = ["internal_logic"]
+    case["plan"]["paths"].append(
+        {"role": "source", "path": "query.py", "status": "existing"}
+    )
+    plan = VALID_PLAN.read_text(encoding="utf-8").replace(
+        "Work kind: documentation", "Work kind: feature"
+    )
+    plan = plan.replace(
+        "| source | README.md | existing |",
+        "| source | README.md | existing |\n| source | query.py | existing |",
+    )
+    (tmp_path / "query.py").write_text(
+        'cursor.execute("SELECT * FROM users WHERE name LIKE \'%alice%\' AND id = %s", (user_id,))\n',
+        encoding="utf-8",
+    )
+
+    result = lint(tmp_path, case, plan_text=plan)
+
+    report = json.loads(result.stdout)
+    assert result.returncode == 1
+    assert any(
+        finding["path"] == "query.py" and finding["code"] == "PL018"
+        for finding in report["findings"]
+    )
 
 
 def test_sensitive_scan_runs_without_a_plan(tmp_path):

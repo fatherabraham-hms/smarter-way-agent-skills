@@ -663,7 +663,12 @@ def _route(
     return {"tier": "worker", "reason": "Routine intake and planning use the worker model."}
 
 
-def _required_checks(stage: str, work_kind: str, plan_present: bool) -> tuple[str, ...]:
+def _required_checks(
+    stage: str,
+    work_kind: str,
+    plan_present: bool,
+    change_surfaces: frozenset[str],
+) -> tuple[str, ...]:
     checks = list(STAGE_CHECKS[stage])
     if plan_present and "plan_lint" not in checks:
         checks.insert(0, "plan_lint")
@@ -675,7 +680,10 @@ def _required_checks(stage: str, work_kind: str, plan_present: bool) -> tuple[st
         elif work_kind == "investigation":
             checks.append("source_evidence")
         else:
-            checks.extend(("focused_tests", "typecheck", "full_test_suite", "git_diff_check"))
+            checks.extend(("focused_tests", "typecheck"))
+            if "migration" not in change_surfaces:
+                checks.append("full_test_suite")
+            checks.append("git_diff_check")
     return tuple(dict.fromkeys(checks))
 
 
@@ -794,6 +802,7 @@ def evaluate_policy(
                 parsed.stage,
                 ticket.work_kind,
                 plan.present,
+                ticket.change_surfaces,
             )
         ),
         "review_lanes": list(_review_lanes(ticket, plan)),
